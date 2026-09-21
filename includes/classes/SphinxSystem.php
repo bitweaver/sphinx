@@ -64,9 +64,22 @@ class SphinxSystem extends SphinxClient {
 
 		if( BitBase::verifyIdParameter( $searchIndex, 'index_id' ) ) {
 			$truncQuery = substr( $query, 0, 250 );
-			$res = $gBitDb->query( "UPDATE `".BIT_DB_PREFIX."sphinx_search_log` SET `last_searched`=?, `last_searched_ip`=?, `search_count`=`search_count`+1 WHERE `search_phrase`=? AND `index_id`=?", array( time(), $_SERVER['REMOTE_ADDR'], $truncQuery, $searchIndex['index_id'] ) );
+			$logBinds = array( time(), $_SERVER['REMOTE_ADDR'], $truncQuery, $searchIndex['index_id'] );
+			$logUpdate = "UPDATE `".BIT_DB_PREFIX."sphinx_search_log` SET `last_searched`=?, `last_searched_ip`=?, `search_count`=`search_count`+1 WHERE `search_phrase`=? AND `index_id`=?";
+			$gBitDb->query( $logUpdate, $logBinds );
+			// Concurrent first searches both miss the row and insert. The loser hits sphinx_search_log_pkey.
 			if( !$gBitDb->mDb->Affected_Rows() ) {
-				$gBitDb->query( "INSERT INTO `".BIT_DB_PREFIX."sphinx_search_log` (`last_searched`, `last_searched_ip`, `search_phrase`, `index_id`) VALUES(?,?,?,?)", array( time(), $_SERVER['REMOTE_ADDR'], $truncQuery, $searchIndex['index_id'] ) );
+				$savedRaise = $gBitDb->mDb->raiseErrorFn;
+				$gBitDb->mDb->raiseErrorFn = '';
+				$inserted = $gBitDb->query( "INSERT INTO `".BIT_DB_PREFIX."sphinx_search_log` (`last_searched`, `last_searched_ip`, `search_phrase`, `index_id`) VALUES(?,?,?,?)", $logBinds );
+				$insertMeta = $gBitDb->mDb->MetaError();
+				$insertMsg = $gBitDb->mDb->ErrorMsg();
+				$gBitDb->mDb->raiseErrorFn = $savedRaise;
+				if( !$inserted && defined( 'DB_ERROR_ALREADY_EXISTS' ) && $insertMeta == DB_ERROR_ALREADY_EXISTS ) {
+					$gBitDb->query( $logUpdate, $logBinds );
+				} elseif( !$inserted && $savedRaise ) {
+					$savedRaise( $gBitDb->mDb->databaseType, 'EXECUTE', $insertMeta, $insertMsg, "INSERT INTO `".BIT_DB_PREFIX."sphinx_search_log` (`last_searched`, `last_searched_ip`, `search_phrase`, `index_id`) VALUES(?,?,?,?)", $logBinds, $gBitDb->mDb );
+				}
 			}
 		}
 

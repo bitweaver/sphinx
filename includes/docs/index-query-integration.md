@@ -65,6 +65,16 @@ Operational checks should cover:
 
 ## Search logging
 
+`SphinxSystem::Query()` writes `sphinx_search_log` only when the resolved index
+has an `index_id`. The primary key is `(index_id, search_phrase)`. A repeat
+search updates `last_searched`, `last_searched_ip`, and `search_count`. The
+first search inserts, with `search_count` left to the column default.
+
+Two requests can both see no row and insert the same phrase. The losing insert
+is an already-exists constraint (`sphinx_search_log_pkey`). That case retries
+the update and must not be reported as a database failure. Any other insert
+failure is still reported.
+
 Query logs can contain personal or sensitive text. Define retention, access,
 redaction, and analytics use. Do not log credentials or raw protected content.
 
