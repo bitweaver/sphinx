@@ -65,21 +65,13 @@ class SphinxSystem extends SphinxClient {
 		if( BitBase::verifyIdParameter( $searchIndex, 'index_id' ) ) {
 			$truncQuery = substr( $query, 0, 250 );
 			$logBinds = array( time(), $_SERVER['REMOTE_ADDR'], $truncQuery, $searchIndex['index_id'] );
-			$logUpdate = "UPDATE `".BIT_DB_PREFIX."sphinx_search_log` SET `last_searched`=?, `last_searched_ip`=?, `search_count`=`search_count`+1 WHERE `search_phrase`=? AND `index_id`=?";
-			$gBitDb->query( $logUpdate, $logBinds );
-			// Concurrent first searches both miss the row and insert. The loser hits sphinx_search_log_pkey.
-			if( !$gBitDb->mDb->Affected_Rows() ) {
-				$savedRaise = $gBitDb->mDb->raiseErrorFn;
-				$gBitDb->mDb->raiseErrorFn = '';
-				$inserted = $gBitDb->query( "INSERT INTO `".BIT_DB_PREFIX."sphinx_search_log` (`last_searched`, `last_searched_ip`, `search_phrase`, `index_id`) VALUES(?,?,?,?)", $logBinds );
-				$insertMeta = $gBitDb->mDb->MetaError();
-				$insertMsg = $gBitDb->mDb->ErrorMsg();
-				$gBitDb->mDb->raiseErrorFn = $savedRaise;
-				if( !$inserted && defined( 'DB_ERROR_ALREADY_EXISTS' ) && $insertMeta == DB_ERROR_ALREADY_EXISTS ) {
-					$gBitDb->query( $logUpdate, $logBinds );
-				} elseif( !$inserted && $savedRaise ) {
-					$savedRaise( $gBitDb->mDb->databaseType, 'EXECUTE', $insertMeta, $insertMsg, "INSERT INTO `".BIT_DB_PREFIX."sphinx_search_log` (`last_searched`, `last_searched_ip`, `search_phrase`, `index_id`) VALUES(?,?,?,?)", $logBinds, $gBitDb->mDb );
-				}
+			$logTable = BIT_DB_PREFIX.'sphinx_search_log';
+			$dbType = $gBitDb->mDb->databaseType;
+			// One statement so a concurrent first search never raises a duplicate-key error.
+			if( stripos( $dbType, 'postgres' ) !== FALSE || stripos( $dbType, 'pgsql' ) !== FALSE ) {
+				$gBitDb->query( "INSERT INTO `".$logTable."` (`last_searched`, `last_searched_ip`, `search_phrase`, `index_id`) VALUES(?,?,?,?) ON CONFLICT (`index_id`, `search_phrase`) DO UPDATE SET `last_searched`=EXCLUDED.`last_searched`, `last_searched_ip`=EXCLUDED.`last_searched_ip`, `search_count`=`".$logTable."`.`search_count`+1", $logBinds );
+			} else {
+				$gBitDb->query( "INSERT INTO `".$logTable."` (`last_searched`, `last_searched_ip`, `search_phrase`, `index_id`) VALUES(?,?,?,?) ON DUPLICATE KEY UPDATE `last_searched`=VALUES(`last_searched`), `last_searched_ip`=VALUES(`last_searched_ip`), `search_count`=`search_count`+1", $logBinds );
 			}
 		}
 
