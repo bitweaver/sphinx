@@ -29,7 +29,8 @@
 Update both installation and upgrade paths. Define portable schema through the
 installer abstraction unless the package explicitly supports only one database.
 Document new tables, indexes, constraints, sequences, preferences, and cleanup
-behavior.
+behavior. Duplicate `sphinx_search_log` heap rows are collapsed by
+`admin/upgrade_search_log_unique.php` (PostgreSQL, once per site database).
 
 ## Testing checklist
 

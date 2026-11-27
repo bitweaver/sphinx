@@ -74,12 +74,14 @@ repeat search increments it and stores `last_searched` and `last_searched_ip`.
 
 `ON CONFLICT DO UPDATE` still raises `sphinx_search_log_pkey` when more than
 one heap row already shares that key (the unique index then cannot pick a
-single target). Collapse extras with
+single target). Collapse extras once per site database with
+[admin/upgrade_search_log_unique.php](../../admin/upgrade_search_log_unique.php)
+(`--dry_run` counts only). The same statements are in
 [admin/upgrade_sphinx_search_log_unique.sql](../../admin/upgrade_sphinx_search_log_unique.sql)
-before relying on the upsert. `index.php` and `admin/search.php` refuse an
-`sidx` that is not in `getIndexList()`. `Query()` returns false when the
-index has no `index_name`. `_Connect()` treats a short searchd version packet
-as a connection error.
+for a psql session. `index.php` and `admin/search.php` refuse an `sidx` that
+is not in `getIndexList()`. `Query()` returns false when the index has no
+`index_name`. `_Connect()` treats a short searchd version packet as a
+connection error.
 
 Query logs can contain personal or sensitive text. Define retention, access,
 redaction, and analytics use. Do not log credentials or raw protected content.

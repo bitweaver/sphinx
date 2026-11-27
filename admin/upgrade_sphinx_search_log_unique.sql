@@ -4,7 +4,8 @@
 -- onto the remaining row. Updating duplicates in place hits the unique
 -- index.
 --
--- Run against the site database (sandbox: prestophototest).
+-- Prefer admin/upgrade_search_log_unique.php (one invocation per site
+-- database). This file is the same statements for a psql session.
 
 -- SELECT index_id, search_phrase, count(*)
 -- FROM sphinx_search_log

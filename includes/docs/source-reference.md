@@ -7,7 +7,7 @@
 
 | Artifact | Count |
 |---|---:|
-| PHP files | 8 |
+| PHP files | 9 |
 | Smarty templates | 6 |
 | JavaScript files | 0 |
 | CSS files | 1 |
@@ -27,6 +27,7 @@
 - `admin/admin_sphinx_inc.php`
 - `admin/schema_inc.php`
 - `admin/search.php`
+- `admin/upgrade_search_log_unique.php`
 - `index.php`
 
 ## Declared schema tables
