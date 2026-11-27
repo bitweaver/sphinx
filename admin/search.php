@@ -30,20 +30,30 @@ if( !empty( $_REQUEST["sphinx_save_index"] )) {
 	}
 }
 
-foreach( $indexes = $gSphinxSystem->getIndexList() as $i=>$index ) {
+$indexOptions = array();
+$indexes = $gSphinxSystem->getIndexList();
+if( empty( $indexes ) || !is_array( $indexes ) ) {
+	$indexes = array();
+}
+foreach( $indexes as $i=>$index ) {
 	$indexOptions[$i] = "$index[index_title] ($index[index_name] @ $index[host]:$index[port] $index[result_processor_function])";
 }
 
+$gBitSmarty->assign( 'searchIndex', array() );
 if( !empty( $_REQUEST['ssearch'] ) ) {
-	$gBitSmarty->assign( 'searchIndex', $indexes[$_REQUEST['sidx']] );
-//	$gSphinxSystem->SetMatchMode(SPH_MATCH_PHRASE);
-	$gSphinxSystem->SetServer( $indexes[$_REQUEST['sidx']]['host'],  (int)$indexes[$_REQUEST['sidx']]['port'] );
-
-	$res = $gSphinxSystem->Query( $_REQUEST['ssearch'], $indexes[$_REQUEST['sidx']]['index_name'], "",  $indexes[$_REQUEST['sidx']]['result_processor_function'] );
-	if ($res === false) {
-	    $feedback['error'] = "Search Failure: ".$gSphinxSystem->GetLastError() ;
+	$sidx = BitBase::getParameter( $_REQUEST, 'sidx', '' );
+	if( empty( $indexes[$sidx] ) ) {
+		$feedback['error'] = tra( 'Search index was not found.' );
 	} else {
-		$gBitSmarty->assignByRef( "sphinxResults", $res );
+		$gBitSmarty->assign( 'searchIndex', $indexes[$sidx] );
+		$gSphinxSystem->SetServer( $indexes[$sidx]['host'],  (int)$indexes[$sidx]['port'] );
+
+		$res = $gSphinxSystem->Query( $_REQUEST['ssearch'], $indexes[$sidx]['index_name'], "",  $indexes[$sidx]['result_processor_function'] );
+		if ($res === false) {
+		    $feedback['error'] = "Search Failure: ".$gSphinxSystem->GetLastError() ;
+		} else {
+			$gBitSmarty->assignByRef( "sphinxResults", $res );
+		}
 	}
 }
 

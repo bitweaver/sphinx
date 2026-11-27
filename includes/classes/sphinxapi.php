@@ -656,7 +656,15 @@ class SphinxClient
 		}
 
 		// check version
-		list(,$v) = unpack ( "N*", fread ( $fp, 4 ) );
+		$ver = fread ( $fp, 4 );
+		if ( $ver === false || strlen ( $ver ) < 4 )
+		{
+			fclose ( $fp );
+			$this->_error = "failed to receive searchd protocol version";
+			$this->_connerror = true;
+			return false;
+		}
+		list(,$v) = unpack ( "N*", $ver );
 		$v = (int)$v;
 		if ( $v<1 )
 		{

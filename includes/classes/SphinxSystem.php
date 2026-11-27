@@ -37,16 +37,26 @@ class SphinxSystem extends SphinxClient {
 		global $gBitDb;
 		$ret = array();
 
+		$searchIndex = array();
 		if( is_numeric( $index ) ) {
-			$searchIndex = $this->getIndex( $index );
+			$found = $this->getIndex( $index );
+			if( !empty( $found ) && is_array( $found ) ) {
+				$searchIndex = $found;
+			}
 		} elseif( is_string( $index ) ) {
 			$searchIndex['index_name'] = $index;
 		} elseif( is_array( $index ) ) {
 			$searchIndex = &$index;
 		}
 
-	//	$this->SetMatchMode(SPH_MATCH_PHRASE);
-		$this->SetServer( $searchIndex['host'], (int)$searchIndex['port'] );
+		if( empty( $searchIndex['index_name'] ) ) {
+			$this->_error = 'Search index was not found.';
+			return false;
+		}
+
+		if( !empty( $searchIndex['host'] ) ) {
+			$this->SetServer( $searchIndex['host'], (int)$searchIndex['port'] );
+		}
 		if( !empty( $searchIndex['index_options']['field_weights'] ) ) {
 			$this->SetFieldWeights( $searchIndex['index_options']['field_weights'] );
 		}

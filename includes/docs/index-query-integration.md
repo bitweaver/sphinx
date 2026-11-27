@@ -66,11 +66,20 @@ Operational checks should cover:
 ## Search logging
 
 `SphinxSystem::Query()` writes `sphinx_search_log` only when the resolved index
-has an `index_id`. The primary key is `(index_id, search_phrase)`. A search
+has an `index_id`. The unique key is `(index_id, search_phrase)`. A search
 upserts in one statement (`ON CONFLICT` on PostgreSQL, `ON DUPLICATE KEY`
 elsewhere) so a concurrent first search of the same phrase does not raise a
 duplicate-key error. A new row uses the column default for `search_count`; a
 repeat search increments it and stores `last_searched` and `last_searched_ip`.
+
+`ON CONFLICT DO UPDATE` still raises `sphinx_search_log_pkey` when more than
+one heap row already shares that key (the unique index then cannot pick a
+single target). Collapse extras with
+[admin/upgrade_sphinx_search_log_unique.sql](../../admin/upgrade_sphinx_search_log_unique.sql)
+before relying on the upsert. `index.php` and `admin/search.php` refuse an
+`sidx` that is not in `getIndexList()`. `Query()` returns false when the
+index has no `index_name`. `_Connect()` treats a short searchd version packet
+as a connection error.
 
 Query logs can contain personal or sensitive text. Define retention, access,
 redaction, and analytics use. Do not log credentials or raw protected content.
