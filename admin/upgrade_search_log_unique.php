@@ -55,6 +55,15 @@ if( empty( $regclass ) ) {
 	exit( 0 );
 }
 
+$dryRun = $cmdOptions['dry_run'] !== NULL;
+$gBitDb->StartTrans();
+if( !$dryRun ) {
+	$gBitDb->query( "LOCK TABLE `".$logTable."` IN ACCESS EXCLUSIVE MODE" );
+}
+$gBitDb->query( "SET LOCAL enable_indexscan = off" );
+$gBitDb->query( "SET LOCAL enable_indexonlyscan = off" );
+$gBitDb->query( "SET LOCAL enable_bitmapscan = off" );
+
 $dupGroups = (int)$gBitDb->getOne(
 	"SELECT COUNT(*) FROM (SELECT 1 FROM `".$logTable."` GROUP BY `index_id`, `search_phrase` HAVING COUNT(*) > 1) d"
 );
@@ -63,24 +72,25 @@ $extraRows = (int)$gBitDb->getOne(
 );
 
 if( $dupGroups === 0 ) {
+	$gBitDb->CompleteTrans();
 	sphinx_search_log_say( $logger, $logTable.': no duplicate (index_id, search_phrase) groups' );
 	exit( 0 );
 }
 
 sphinx_search_log_say( $logger, $logTable.': '.$dupGroups.' duplicate groups, '.$extraRows.' extra rows' );
 
-if( $cmdOptions['dry_run'] !== NULL ) {
+if( $dryRun ) {
+	$gBitDb->CompleteTrans();
 	sphinx_search_log_say( $logger, 'Dry run: nothing written' );
 	exit( 0 );
 }
 
-$gBitDb->StartTrans();
 $gBitDb->query(
-	"CREATE TEMP TABLE sphinx_search_log_sum AS
+	"CREATE TEMP TABLE sphinx_search_log_sum ON COMMIT DROP AS
 	SELECT index_id, search_phrase,
 		SUM(COALESCE(search_count, 1)) AS total,
 		MAX(last_searched) AS last_searched,
-		(ARRAY_AGG(last_searched_ip ORDER BY last_searched DESC NULLS LAST))[1] AS last_searched_ip
+		(ARRAY_AGG(last_searched_ip ORDER BY last_searched DESC NULLS LAST, ctid))[1] AS last_searched_ip
 	FROM `".$logTable."`
 	GROUP BY 1, 2
 	HAVING COUNT(*) > 1"
@@ -99,6 +109,7 @@ $gBitDb->query(
 		WHERE rn > 1
 	)"
 );
+$gBitDb->query( "REINDEX TABLE `".$logTable."`" );
 $gBitDb->query(
 	"UPDATE `".$logTable."` s
 	SET search_count = t.total,

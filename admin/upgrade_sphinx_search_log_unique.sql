@@ -13,12 +13,17 @@
 -- HAVING count(*) > 1;
 
 BEGIN;
+LOCK TABLE sphinx_search_log IN ACCESS EXCLUSIVE MODE;
+-- Discover duplicates from the heap even when the existing index is inconsistent.
+SET LOCAL enable_indexscan = off;
+SET LOCAL enable_indexonlyscan = off;
+SET LOCAL enable_bitmapscan = off;
 
-CREATE TEMP TABLE sphinx_search_log_sum AS
+CREATE TEMP TABLE sphinx_search_log_sum ON COMMIT DROP AS
 SELECT index_id, search_phrase,
 	SUM(COALESCE(search_count, 1)) AS total,
 	MAX(last_searched) AS last_searched,
-	(ARRAY_AGG(last_searched_ip ORDER BY last_searched DESC NULLS LAST))[1] AS last_searched_ip
+	(ARRAY_AGG(last_searched_ip ORDER BY last_searched DESC NULLS LAST, ctid))[1] AS last_searched_ip
 FROM sphinx_search_log
 GROUP BY 1, 2
 HAVING COUNT(*) > 1;
@@ -35,6 +40,8 @@ WHERE a.ctid IN (
 	) x
 	WHERE rn > 1
 );
+
+REINDEX TABLE sphinx_search_log;
 
 UPDATE sphinx_search_log s
 SET search_count = t.total,
