@@ -72,8 +72,11 @@ $extraRows = (int)$gBitDb->getOne(
 );
 
 if( $dupGroups === 0 ) {
+	if( !$dryRun ) {
+		$gBitDb->query( "REINDEX TABLE `".$logTable."`" );
+	}
 	$gBitDb->CompleteTrans();
-	sphinx_search_log_say( $logger, $logTable.': no duplicate (index_id, search_phrase) groups' );
+	sphinx_search_log_say( $logger, $logTable.': no duplicate (index_id, search_phrase) groups'.( $dryRun ? '' : '; reindexed' ) );
 	exit( 0 );
 }
 
